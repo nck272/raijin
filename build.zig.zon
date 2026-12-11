@@ -1,0 +1,12 @@
+.{
+    .name = .raijin,
+    .version = "0.0.0",
+    .fingerprint = 0x4e21395ad903c09b,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{},
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+    },
+}
