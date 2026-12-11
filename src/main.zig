@@ -22,27 +22,25 @@ pub fn main(init: std.process.Init) !void {
 
     const alloc = allocator.allocator();
     const io = init.io;
-
-    const path = find(io, alloc) catch |err|
-        std.process.fatal("could not find directories in cwd: {}", .{err});
-    defer alloc.free(path);
-
     const shell = init.environ_map.get("SHELL") orelse "/bin/sh";
-    change_dir(io, shell, path) catch |err|
-        std.process.fatal("could not change directory to {s}: {}", .{ path, err });
+
+    const path = find(io, alloc);
+    defer alloc.free(path);
+    change_dir(io, shell, path);
 }
 
-fn find(io: std.Io, alloc: std.mem.Allocator) ![:0]const u8 {
+fn find(io: std.Io, alloc: std.mem.Allocator) [:0]const u8 {
     var fzf = std.process.spawn(io, .{
         .argv = &.{
             "fzf",
             "--layout=reverse",
             "--walker=dir,hidden,follow",
+            "--sort",
         },
         .stdout = .pipe,
     }) catch |err| {
         log.err("could not start fzf: {}", .{err});
-        return error.FailToStart;
+        return FZF_EMPTY_RESULT;
     };
     defer fzf.kill(io);
 
@@ -59,23 +57,26 @@ fn find(io: std.Io, alloc: std.mem.Allocator) ![:0]const u8 {
         return alloc.dupeSentinel(u8, path, 0) catch logOOM(@src());
     }
 
-    _ = try fzf.wait(io);
+    _ = fzf.wait(io) catch {};
 
     return FZF_EMPTY_RESULT;
 }
 
-fn change_dir(io: std.Io, shell: []const u8, path: [:0]const u8) !void {
+fn change_dir(io: std.Io, shell: []const u8, path: [:0]const u8) void {
     if (path.len == 0) return;
 
-    var child = try std.process.spawn(io, .{
+    var child = std.process.spawn(io, .{
         .argv = &.{shell},
         .cwd = .{ .path = path },
         .stdin = .inherit,
         .stdout = .inherit,
         .stderr = .inherit,
-    });
+    }) catch |err| {
+        log.err("could not change dir to {s}: {}", .{ path, err });
+        return;
+    };
     defer child.kill(io);
-    _ = try child.wait(io);
+    _ = child.wait(io) catch {};
 }
 
 fn logOOM(src: std.builtin.SourceLocation) noreturn {
