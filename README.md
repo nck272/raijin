@@ -4,8 +4,8 @@ A minimal tool to change directory using fzf
 
 ## Requirement
 
-zig 0.17.1
-fzf
+- zig 0.17.1
+- fzf
 
 ## Build
 
